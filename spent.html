@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPENT. — Personal Expense Ledger</title>
+<style>
+:root{
+  --paper:#fbfaf8; --ink:#141414; --grey:#6b6b6b; --line:#cfcfcf; --rule:#141414; --red:#d90f1f;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
+  --sans:"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.4;-webkit-font-smoothing:antialiased}
+main,.masthead{max-width:860px;margin:0 auto;padding:0 20px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.red{color:var(--red)}
+.label{display:block;font-size:.75rem;color:var(--grey);letter-spacing:.04em}
+
+.masthead{display:flex;align-items:flex-end;gap:24px;padding-top:40px;padding-bottom:20px;border-bottom:2px solid var(--rule);max-width:none;padding-left:max(20px,calc((100% - 860px)/2 + 20px));padding-right:max(20px,calc((100% - 860px)/2 + 20px))}
+h1{font-size:clamp(2.6rem,9vw,4.5rem);font-weight:800;letter-spacing:-.05em;line-height:.9}
+.sub{color:var(--grey);margin-top:8px;font-size:.95rem}
+.masthead nav{margin-left:auto;display:flex;gap:18px}
+.masthead nav a{color:var(--ink);text-decoration:none;font-size:.9rem;border-bottom:1px solid transparent}
+.masthead nav a:hover{border-bottom-color:var(--ink)}
+.year-mark{font-family:var(--mono);font-size:1.1rem;border:1px solid var(--rule);padding:4px 10px}
+
+.summary{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--rule);margin:28px 0 48px}
+.summary>div{padding:18px 20px;border-right:1px solid var(--line)}
+.summary>div:last-child{border-right:0}
+.summary strong{display:block;font-family:var(--mono);font-size:clamp(1.2rem,4vw,1.9rem);font-weight:600;margin-top:6px;letter-spacing:-.02em}
+
+.controls{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.stepper{display:flex}
+.stepper button,.yearpick select{background:transparent;border:1px solid var(--rule);height:40px;min-width:44px;padding:0 12px}
+.stepper button+button{border-left:0}
+.stepper button{font-size:1.4rem;line-height:1}
+.stepper button:hover{background:var(--ink);color:var(--paper)}
+.yearpick{display:flex;align-items:center;gap:10px;font-size:.85rem;color:var(--grey)}
+.yearpick select{font-family:var(--mono);color:var(--ink);border-radius:0}
+
+.months{display:grid;grid-template-columns:repeat(12,1fr);border:1px solid var(--rule);margin-bottom:32px}
+.months button{background:transparent;border:0;border-right:1px solid var(--line);padding:10px 0;font-size:.8rem;min-height:40px}
+.months button:last-child{border-right:0}
+.months button:hover{background:#efede9}
+.months button[aria-selected=true]{background:var(--ink);color:var(--paper)}
+.months button.has::after{content:"";display:block;width:4px;height:4px;background:var(--red);margin:3px auto 0;border-radius:50%}
+
+.ledger-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+h2{font-size:clamp(1.5rem,5vw,2.2rem);font-weight:800;letter-spacing:-.03em}
+.total-line{color:var(--grey);font-size:.95rem}
+.total-line strong{font-family:var(--mono);font-size:1.15rem}
+
+.cols,.row{display:grid;grid-template-columns:5.5rem 4rem 1fr auto;align-items:center;column-gap:12px}
+.cols{padding:8px 16px;border-top:2px solid var(--rule);border-bottom:1px solid var(--rule);font-size:.72rem;color:var(--grey);letter-spacing:.06em;text-transform:uppercase}
+.cols span:last-child{grid-column:4;text-align:right}
+.cols span:nth-child(3){grid-column:4}
+.rows{list-style:none;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+.row{width:100%;background:transparent;border:0;border-bottom:1px solid var(--line);padding:0 16px;min-height:54px;text-align:left;font-size:1rem}
+.row:hover{background:#f0eeea}
+.row .d{font-family:var(--mono);font-weight:600}
+.row .w{color:var(--grey);font-size:.85rem}
+.row .n{color:var(--grey);font-size:.82rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .a{font-family:var(--mono);text-align:right;min-width:5.5rem}
+.row .a.none{color:#b5b5b5}
+.row .a.has{color:var(--red);font-weight:600}
+.row.weekend .w{color:var(--ink)}
+.row.today{box-shadow:inset 3px 0 0 var(--ink)}
+.empty{padding:16px;border:1px dashed var(--line);border-top:0;color:var(--grey);font-size:.9rem}
+.foot{display:flex;justify-content:space-between;align-items:baseline;padding:16px;border:1px solid var(--rule);border-top:2px solid var(--rule);margin-bottom:56px;font-size:.85rem;letter-spacing:.04em;text-transform:uppercase}
+.foot strong{font-family:var(--mono);font-size:1.5rem;letter-spacing:-.02em;text-transform:none}
+
+#overview h2{margin-bottom:14px}
+.ov{list-style:none;border:1px solid var(--rule);border-bottom:0}
+.ov button{display:flex;width:100%;justify-content:space-between;background:transparent;border:0;border-bottom:1px solid var(--line);padding:13px 16px;font-size:.9rem;text-transform:uppercase;letter-spacing:.05em}
+.ov button:hover{background:#f0eeea}
+.ov button.cur{box-shadow:inset 3px 0 0 var(--ink);font-weight:700}
+.ov span+span{font-family:var(--mono);text-transform:none;letter-spacing:0;color:var(--red)}
+.ov span.zero{color:#b5b5b5}
+#overview .foot{margin-bottom:0;border-top:2px solid var(--rule)}
+#overview .foot.lifetime{margin:-1px 0 80px;border-top:1px solid var(--rule)}
+
+dialog{margin:auto;border:1px solid var(--rule);background:var(--paper);padding:0;width:min(400px,calc(100% - 32px));box-shadow:8px 8px 0 var(--ink)}
+dialog::backdrop{background:rgba(251,250,248,.8)}
+form{padding:24px;display:grid;gap:16px}
+form h3{font-size:1.3rem;letter-spacing:-.02em}
+form label{display:grid;gap:6px;font-size:.8rem;color:var(--grey)}
+form input{border:1px solid var(--rule);background:#fff;height:46px;padding:0 12px;font-size:1rem;color:var(--ink);border-radius:0}
+#amount{font-family:var(--mono);color:var(--red)}
+.err{color:var(--red);font-size:.85rem;min-height:1.2em}
+.actions{display:flex;gap:8px;align-items:center}
+.grow{flex:1}
+.actions button{height:44px;padding:0 16px;border:1px solid var(--rule);background:transparent}
+.actions button:hover{background:#efede9}
+.actions .primary{background:var(--ink);color:var(--paper)}
+.actions .primary:hover{background:#333}
+.actions .danger{color:var(--red);border-color:var(--red)}
+.actions .danger:hover{background:var(--red);color:#fff}
+.actions .danger[hidden]{display:none}
+
+@media (max-width:640px){
+  .masthead{flex-wrap:wrap;gap:12px;padding-top:28px}
+  .masthead nav{order:3;margin-left:0;width:100%}
+  .year-mark{margin-left:auto}
+  .summary{grid-template-columns:1fr}
+  .summary>div{border-right:0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:baseline}
+  .summary>div:last-child{border-bottom:0}
+  .summary strong{margin-top:0}
+  .months{grid-template-columns:repeat(6,1fr)}
+  .months button:nth-child(6){border-right:0}
+  .months button:nth-child(n+7){border-top:1px solid var(--line)}
+  .cols,.row{grid-template-columns:4.2rem 2.6rem 1fr auto;column-gap:8px}
+  .cols,.row{padding-left:12px;padding-right:12px}
+  .row .a{min-width:4.5rem}
+}
+@media (prefers-reduced-motion:no-preference){
+  .row,.months button,.ov button{transition:background .12s}
+}
+
+</style>
+</head>
+<body>
+<header class="masthead">
+  <div>
+    <h1>SPENT.</h1>
+    <p class="sub">Personal Expense Ledger</p>
+  </div>
+  <nav aria-label="Sections">
+    <a href="#ledger">Ledger</a>
+    <a href="#overview">Overview</a>
+  </nav>
+  <div class="year-mark" id="currentYear"></div>
+</header>
+
+<main>
+  <section class="summary" aria-label="Summary">
+    <div><span class="label" id="sumMonthLabel">This month</span><strong class="red" id="sumMonth">₹0</strong></div>
+    <div><span class="label" id="sumYearLabel">This year</span><strong class="red" id="sumYear">₹0</strong></div>
+    <div><span class="label">Days with expenses</span><strong id="sumDays">0</strong></div>
+  </section>
+
+  <section id="ledger" aria-label="Monthly ledger">
+    <div class="controls">
+      <div class="stepper">
+        <button type="button" id="prevMonth" aria-label="Previous month">‹</button>
+        <button type="button" id="nextMonth" aria-label="Next month">›</button>
+      </div>
+      <label class="yearpick">Year
+        <select id="yearSelect"></select>
+      </label>
+    </div>
+    <div class="months" id="months" role="tablist" aria-label="Months"></div>
+
+    <div class="ledger-head">
+      <h2 id="ledgerTitle"></h2>
+      <p class="total-line">Total spent: <strong class="red" id="ledgerTotalTop"></strong></p>
+    </div>
+    <div class="cols" aria-hidden="true"><span>Date</span><span>Day</span><span>Spent</span></div>
+    <ol class="rows" id="rows"></ol>
+    <p class="empty" id="empty" hidden></p>
+    <div class="foot">
+      <span id="footLabel"></span>
+      <strong class="red" id="footTotal"></strong>
+    </div>
+  </section>
+
+  <section id="overview" aria-label="Year overview">
+    <h2 id="overviewTitle"></h2>
+    <ul class="ov" id="ov"></ul>
+    <div class="foot">
+      <span id="ovYearLabel"></span>
+      <strong class="red" id="ovYearTotal"></strong>
+    </div>
+    <div class="foot lifetime">
+      <span>Lifetime total</span>
+      <strong class="red" id="lifetime"></strong>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <form id="form" novalidate>
+    <h3 id="dlgTitle"></h3>
+    <label>Amount (₹)
+      <input id="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00">
+    </label>
+    <label>Note (optional)
+      <input id="note" type="text" maxlength="40" list="notes" autocomplete="off" placeholder="Food, Travel, Shopping…">
+      <datalist id="notes"><option value="Food"><option value="Travel"><option value="Shopping"><option value="Bills"><option value="Health"></datalist>
+    </label>
+    <p class="err" id="err" role="alert"></p>
+    <div class="actions">
+      <button type="button" id="delBtn" class="danger">Delete</button>
+      <span class="grow"></span>
+      <button type="button" id="cancelBtn">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+(function () {
+  'use strict';
+
+  var KEY = 'spent.ledger.v1';
+  var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  var DAYS = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
+  var now = new Date();
+  var view = { y: now.getFullYear(), m: now.getMonth() };
+  var editing = null; // 'YYYY-MM-DD' while the dialog is open
+
+  var $ = function (id) { return document.getElementById(id); };
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+  var keyOf = function (y, m, d) { return y + '-' + pad(m + 1) + '-' + pad(d); };
+
+  // ---------- storage ----------
+  function load() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(KEY) || '{}');
+      var out = {};
+      Object.keys(raw).forEach(function (k) {
+        var e = raw[k];
+        if (/^\d{4}-\d{2}-\d{2}$/.test(k) && e && isFinite(e.amount) && e.amount > 0) {
+          out[k] = { amount: Math.round(e.amount * 100) / 100, note: String(e.note || '') };
+        }
+      });
+      return out;
+    } catch (err) { return {}; }
+  }
+  var data = load();
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(data)); }
+    catch (err) { alert('Could not save to this browser. Storage may be full or disabled.'); }
+  }
+
+  // ---------- calculations (integer paise to avoid float drift) ----------
+  function sum(prefix) {
+    var paise = 0;
+    Object.keys(data).forEach(function (k) {
+      if (k.indexOf(prefix) === 0) paise += Math.round(data[k].amount * 100);
+    });
+    return paise / 100;
+  }
+  function countDays(prefix) {
+    return Object.keys(data).filter(function (k) { return k.indexOf(prefix) === 0; }).length;
+  }
+  var monthPrefix = function (y, m) { return y + '-' + pad(m + 1) + '-'; };
+  var yearPrefix = function (y) { return y + '-'; };
+
+  function inr(n) {
+    var hasPaise = Math.round(n * 100) % 100 !== 0;
+    return '₹' + n.toLocaleString('en-IN', {
+      minimumFractionDigits: hasPaise ? 2 : 0,
+      maximumFractionDigits: 2
+    });
+  }
+
+  // ---------- rendering ----------
+  function render() {
+    var y = view.y, m = view.m;
+    var mName = MONTHS[m], mUp = mName.toUpperCase();
+    var mTotal = sum(monthPrefix(y, m));
+    var yTotal = sum(yearPrefix(y));
+
+    $('currentYear').textContent = now.getFullYear();
+
+    // summary (for the month and year being viewed)
+    $('sumMonthLabel').textContent = 'Spent in ' + mName + ' ' + y;
+    $('sumYearLabel').textContent = 'Spent in ' + y;
+    $('sumMonth').textContent = inr(mTotal);
+    $('sumYear').textContent = inr(yTotal);
+    $('sumDays').textContent = countDays(yearPrefix(y));
+
+    // year select
+    var years = Object.keys(data).map(function (k) { return +k.slice(0, 4); });
+    var lo = Math.min.apply(null, years.concat(now.getFullYear(), y)) - 1;
+    var hi = Math.max.apply(null, years.concat(now.getFullYear(), y)) + 2;
+    var sel = $('yearSelect');
+    sel.innerHTML = '';
+    for (var yr = lo; yr <= hi; yr++) {
+      var o = document.createElement('option');
+      o.value = yr; o.textContent = yr; o.selected = yr === y;
+      sel.appendChild(o);
+    }
+
+    // month tabs
+    var tabs = $('months');
+    tabs.innerHTML = '';
+    MONTHS.forEach(function (name, i) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', i === m ? 'true' : 'false');
+      b.textContent = name.slice(0, 3);
+      b.title = name + ' ' + y;
+      if (countDays(monthPrefix(y, i))) b.className = 'has';
+      b.addEventListener('click', function () { view.m = i; render(); });
+      tabs.appendChild(b);
+    });
+
+    // ledger header + footer
+    $('ledgerTitle').textContent = mUp + ' ' + y;
+    $('ledgerTotalTop').textContent = inr(mTotal);
+    $('footLabel').textContent = 'Total spent in ' + mName;
+    $('footTotal').textContent = inr(mTotal);
+
+    // rows: every date of the month, weekday computed from the real date
+    var rows = $('rows');
+    rows.innerHTML = '';
+    var dim = new Date(y, m + 1, 0).getDate();
+    for (var d = 1; d <= dim; d++) {
+      rows.appendChild(makeRow(y, m, d));
+    }
+    var any = countDays(monthPrefix(y, m)) > 0;
+    $('empty').hidden = any;
+    $('empty').textContent = 'No expenses recorded for ' + mName + ' ' + y + '. Select any date to add one.';
+
+    // overview
+    $('overviewTitle').textContent = y + ' EXPENSE OVERVIEW';
+    var ov = $('ov');
+    ov.innerHTML = '';
+    MONTHS.forEach(function (name, i) {
+      var t = sum(monthPrefix(y, i));
+      var li = document.createElement('li');
+      var b = document.createElement('button');
+      b.type = 'button';
+      if (i === m) b.className = 'cur';
+      var a = document.createElement('span'); a.textContent = name;
+      var c = document.createElement('span'); c.textContent = t ? inr(t) : '—';
+      if (!t) c.className = 'zero';
+      b.appendChild(a); b.appendChild(c);
+      b.addEventListener('click', function () {
+        view.m = i; render();
+        $('ledger').scrollIntoView({ behavior: 'smooth' });
+      });
+      li.appendChild(b); ov.appendChild(li);
+    });
+    $('ovYearLabel').textContent = 'Total spent in ' + y;
+    $('ovYearTotal').textContent = inr(yTotal);
+    $('lifetime').textContent = inr(sum(''));
+  }
+
+  function makeRow(y, m, d) {
+    var key = keyOf(y, m, d);
+    var e = data[key];
+    var dow = new Date(y, m, d).getDay();
+    var li = document.createElement('li');
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'row' + (dow === 0 || dow === 6 ? ' weekend' : '') +
+      (y === now.getFullYear() && m === now.getMonth() && d === now.getDate() ? ' today' : '');
+    b.setAttribute('aria-label', pad(d) + ' ' + MONTHS[m] + ' ' + y + (e ? ', spent ' + inr(e.amount) : ', no expense') + '. Edit');
+
+    var cells = [
+      ['d', pad(d) + ' ' + MONTHS[m].slice(0, 3).toUpperCase()],
+      ['w', DAYS[dow]],
+      ['n', e ? e.note : ''],
+      ['a ' + (e ? 'has' : 'none'), e ? inr(e.amount) : '—']
+    ];
+    cells.forEach(function (c) {
+      var s = document.createElement('span');
+      s.className = c[0]; s.textContent = c[1];
+      b.appendChild(s);
+    });
+    b.addEventListener('click', function () { openEditor(key); });
+    li.appendChild(b);
+    return li;
+  }
+
+  // ---------- editor dialog ----------
+  var dlg = $('dlg');
+
+  function openEditor(key) {
+    editing = key;
+    var p = key.split('-');
+    var date = new Date(+p[0], +p[1] - 1, +p[2]);
+    var e = data[key];
+    $('dlgTitle').textContent = DAYS[date.getDay()] + ', ' + pad(date.getDate()) + ' ' + MONTHS[date.getMonth()] + ' ' + date.getFullYear();
+    $('amount').value = e ? String(e.amount) : '';
+    $('note').value = e ? e.note : '';
+    $('err').textContent = '';
+    $('delBtn').hidden = !e;
+    if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+    $('amount').focus();
+    $('amount').select();
+  }
+  function closeEditor() {
+    if (typeof dlg.close === 'function') dlg.close(); else dlg.removeAttribute('open');
+    editing = null;
+  }
+
+  $('form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var raw = $('amount').value.replace(/[₹,\s]/g, '');
+    var n = Number(raw);
+    if (raw === '' || !isFinite(n) || n <= 0) {
+      $('err').textContent = 'Enter an amount greater than 0.';
+      $('amount').focus();
+      return;
+    }
+    if (n > 1e9) { $('err').textContent = 'That amount is too large.'; return; }
+    // one entry per date: saving replaces whatever was there
+    data[editing] = { amount: Math.round(n * 100) / 100, note: $('note').value.trim().slice(0, 40) };
+    save(); closeEditor(); render();
+  });
+
+  $('delBtn').addEventListener('click', function () {
+    var e = data[editing];
+    if (!e) return;
+    if (confirm('Delete the ' + inr(e.amount) + ' expense for this date?')) {
+      delete data[editing];
+      save(); closeEditor(); render();
+    }
+  });
+  $('cancelBtn').addEventListener('click', closeEditor);
+  dlg.addEventListener('click', function (ev) { if (ev.target === dlg) closeEditor(); });
+  dlg.addEventListener('close', function () { editing = null; });
+
+  // ---------- navigation ----------
+  function step(delta) {
+    var d = new Date(view.y, view.m + delta, 1);
+    view.y = d.getFullYear(); view.m = d.getMonth();
+    render();
+  }
+  $('prevMonth').addEventListener('click', function () { step(-1); });
+  $('nextMonth').addEventListener('click', function () { step(1); });
+  $('yearSelect').addEventListener('change', function (ev) { view.y = +ev.target.value; render(); });
+
+  // keep other open tabs in sync
+  window.addEventListener('storage', function (ev) {
+    if (ev.key === KEY) { data = load(); render(); }
+  });
+
+  render();
+})();
+
+</script>
+</body>
+</html>
